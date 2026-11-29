@@ -4,7 +4,7 @@
 
 ## 遊ぶ
 
-[ブラウザでプレイ](https://nuuuuuuuuuuuuuuuuuu29-tech.github.io/pocket-battle-arena/)
+[ブラウザでプレイ](https://nuuuuuuuuuuuuuuuuuu29-tech.github.io/-/)
 
 セーブデータはブラウザ内に保存されます。以前のサイト、GitHub Pages、ローカル開発環境はそれぞれ別のセーブを持ちます。ブラウザでサイトデータを消すと、その環境のセーブも消えます。
 
@@ -13,8 +13,8 @@
 GitとPython 3が入ったPCで、次を実行します。ZIPで入手した場合は、展開したフォルダで最後のコマンドを実行します。
 
 ```sh
-git clone https://github.com/nuuuuuuuuuuuuuuuuuu29-tech/pocket-battle-arena.git
-cd pocket-battle-arena
+git clone https://github.com/nuuuuuuuuuuuuuuuuuu29-tech/-.git
+cd ./-
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
