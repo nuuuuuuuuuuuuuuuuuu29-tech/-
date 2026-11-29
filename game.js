@@ -19,7 +19,7 @@ let battleKey,normalRevision;
 function reset(){
  normalRevision=profile.normalRevision||0;cupBattle=null;
  battleKey=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
- blastDrill=false;showBlastSuccess=false;trialActive=false;growthResult='';teams=[deck.map((id,i)=>trainedUnit(id,positions[i],i)),[21,122,123].map((id,i)=>unit(id,[3,1,7][i],1,i))];
+ relayTrial=false;blastDrill=false;showBlastSuccess=false;trialActive=false;growthResult='';teams=[deck.map((id,i)=>trainedUnit(id,positions[i],i)),[21,122,123].map((id,i)=>unit(id,[3,1,7][i],1,i))];
  round=1;result='';logs=[];message='各ユニットの行動を選択してください';newPlans();
 }
 function preferredTarget(u,m){
@@ -59,7 +59,7 @@ function drawBlastNotice(){
  }
 }
 function drawBattle(){
- app.innerHTML=board(teams,(cupBattle?cupCaption():'')+(trialActive?(blastDrill?'自爆阻止戦':'模擬戦')+' Lv.'+teams[0][0].level+' ／ ':'')+'ROUND '+String(round).padStart(2,'0'),result||message)+'<div class="teams">'+roster(0)+roster(1)+'</div><section class="panel actions" id="orders"></section><details><summary>戦闘ログ（'+logs.length+'）</summary><div class="log">'+logs.slice().reverse().join('<br>')+'</div></details>';
+ app.innerHTML=board(teams,(cupBattle?cupCaption():'')+(trialActive?(blastDrill?'自爆阻止戦':relayTrial?'連携模擬戦':'模擬戦')+' Lv.'+teams[0][0].level+' ／ ':'')+'ROUND '+String(round).padStart(2,'0'),result||message)+'<div class="teams">'+roster(0)+roster(1)+'</div><section class="panel actions" id="orders"></section><details><summary>戦闘ログ（'+logs.length+'）</summary><div class="log">'+logs.slice().reverse().join('<br>')+'</div></details>';
  drawBlastNotice();
  drawOrders();
  if(!busy&&!result){
@@ -110,11 +110,11 @@ function drawOrders(){
  const ready=actors.every(x=>plans[x.i]);
  box.innerHTML='<div class="heading"><h2>行動指示</h2><span class="label">確定 '+actors.filter(x=>plans[x.i]).length+' / '+actors.length+'</span></div>'+
   '<div class="order-cards">'+actors.map(x=>orderCard(x,u)).join('')+'</div>'+
-  '<div id="command-actor"><b>'+u.d.name+'</b><span>残り AP '+u.ap+'</span></div><div class="buttons" id="move-choices">'+u.d.moves.map((m,i)=>unlockLevel(m)>u.level?'':btn(m.name+'<small>AP '+m.ap+'</small>','pickMove('+i+')','choice '+(selected===i?'selected':''),m.ap>u.ap)).join('')+btn('防御 <small>AP回復 +3</small>','pickMove(-1)','choice '+(selected===-1?'selected':''))+'</div><div class="controls">'+(move?'<div class="target">'+grid(opts[option],teams[1])+'<div><small>敵またはマスを選択（左が前列）</small><br><select aria-label="攻撃範囲" onchange="option=Number(this.value);plans[cursor]=null;drawOrders()">'+opts.map((v,i)=>'<option value="'+i+'" '+(i===option?'selected':'')+'>範囲 '+(i+1)+' ／ '+v.length+'マス</option>').join('')+'</select>'+targetHealth(opts[option])+'</div></div>':'<span>防御中は被ダメージ半減</span>')+'<div class="buttons">'+btn('指示を確定','confirmPlan()',ready?'':'confirm-next',move&&move.ap>u.ap)+btn('ターン開始','turn()','primary',!ready)+'</div></div><label class="sub">再生速度　<select onchange="speed=Number(this.value)">'+[1,2,4].map(n=>'<option '+(n===speed?'selected':'')+' value="'+n+'">'+n+'×</option>').join('')+'</select></label>';
+  '<div id="command-actor"><b>'+u.d.name+'</b><span>残り AP '+u.ap+'</span></div><div class="buttons" id="move-choices">'+u.d.moves.map((m,i)=>unlockLevel(m)>u.level?'':btn(m.name+'<small>'+(trialActive&&relayTrial?attackFamily(m)+' ／ ':'')+'AP '+m.ap+'</small>','pickMove('+i+')','choice '+(selected===i?'selected':''),m.ap>u.ap)).join('')+btn('防御 <small>AP回復 +3</small>','pickMove(-1)','choice '+(selected===-1?'selected':''))+'</div><div class="controls">'+(move?'<div class="target">'+grid(opts[option],teams[1])+'<div><small>敵またはマスを選択（左が前列）</small><br><select aria-label="攻撃範囲" onchange="option=Number(this.value);plans[cursor]=null;drawOrders()">'+opts.map((v,i)=>'<option value="'+i+'" '+(i===option?'selected':'')+'>範囲 '+(i+1)+' ／ '+v.length+'マス</option>').join('')+'</select>'+targetHealth(opts[option])+'</div></div>':'<span>防御中は被ダメージ半減</span>')+'<div class="buttons">'+btn('指示を確定','confirmPlan()',ready?'':'confirm-next',move&&move.ap>u.ap)+btn('ターン開始','turn()','primary',!ready)+'</div></div><label class="sub">再生速度　<select onchange="speed=Number(this.value)">'+[1,2,4].map(n=>'<option '+(n===speed?'selected':'')+' value="'+n+'">'+n+'×</option>').join('')+'</select></label>';
 }
 function targetHealth(mask){
  const targets=life(teams[1]).filter(u=>mask.includes(u.pos));
- return '<div class="target-health" aria-live="polite">'+(targets.map(u=>'<span>'+u.d.name+'　HP '+u.hp+' / '+u.d.hp+'</span><small>'+affinityLabel(teams[0][cursor].d.type,u.d.type)+'</small>').join('')||'この範囲に敵はいません')+'</div>';
+ return '<div class="target-health" aria-live="polite">'+(targets.map(u=>'<span>'+u.d.name+'　HP '+u.hp+' / '+u.d.hp+'</span><small>'+affinityLabel(teams[0][cursor].d.type,u.d.type)+(trialActive&&relayTrial?plannedRelay(u):'')+'</small>').join('')||'この範囲に敵はいません')+'</div>';
 }
 function followOrders(selector){
  if(matchMedia('(max-width:720px)').matches)$(selector)?.scrollIntoView({block:'nearest'});
@@ -125,7 +125,7 @@ function jumpToMoves(){
 function pickActor(i){cursor=i;selected=plans[i]?.m??0;option=plans[i]?.o??preferredTarget(teams[0][i],teams[0][i].d.moves[selected]);render();if(matchMedia('(max-width:720px)').matches)jumpToMoves()}
 function pickMove(i){selected=i;option=preferredTarget(teams[0][cursor],teams[0][cursor].d.moves[i]);plans[cursor]=null;drawOrders()}
 function confirmPlan(){showBlastSuccess=false;plans[cursor]={m:selected,o:option};const next=life(teams[0]).find(u=>!plans[u.i]);if(next)pickActor(next.i);else{render();followOrders('#orders .primary')}}
-function restart(){if(busy)return;if(trialActive){launchTrial(blastDrill);return}reset();render()}
+function restart(){if(busy)return;if(trialActive){launchTrial(blastDrill,relayTrial);return}reset();render()}
 const affinities=['ウルトラマン系','怪獣系','ライダー系','怪人系','ガンダム系','モビルスーツ系'];
 function factor(a,b){return [1,2,.5,1,1.6,.4][(affinities.indexOf(b)-affinities.indexOf(a)+6)%6]}
 function affinityLabel(from,to){
@@ -209,16 +209,18 @@ function showImpact(target,label){
  marker.style.left=Math.min(arena.width-half,Math.max(half,center))+'px';
  marker.style.top=Math.max(5,unitRect.top+unitRect.height*.32-arena.top)+'px';
 }
-function finishAttack(actor,move,targets,isGuarding,onImpact){
+function finishAttack(actor,move,targets,isGuarding,onImpact,relayHits){
  const hit=[];
  for(const target of targets){
   if(target.evadeRound===round&&actor.hitRound!==round){hit.push(target.d.name+' 回避');onImpact?.(target,'回避');continue}
+  const multiplier=relayHits&&actor.side===0?relayMultiplier(relayHits,target,move):1;
+  const combo=multiplier>1?'連携 ×'+multiplier+'　':'';
   const critical=Math.random()<actor.d.skill/1020;
-  const damage=Math.max(1,Math.round((critical?2:1)*move.power*actor.d.atk/(100+target.d.def)*factor(actor.d.type,target.d.type)*(isGuarding(target)?.5:1)*chipResistance(target,move)));
+  const damage=Math.max(1,Math.round(multiplier*(critical?2:1)*move.power*actor.d.atk/(100+target.d.def)*factor(actor.d.type,target.d.type)*(isGuarding(target)?.5:1)*chipResistance(target,move)));
   const lost=Math.min(target.hp,damage);
   target.hp-=lost;
-  onImpact?.(target,(critical?'会心 ':'')+'−'+lost);
-  hit.push(target.d.name+' −'+lost+(critical?' 会心':''));
+  onImpact?.(target,combo+(critical?'会心 ':'')+'−'+lost);
+  hit.push(target.d.name+' '+combo+'−'+lost+(critical?' 会心':''));
  }
  if(move.selfDestruct)actor.hp=1;
  return hit;
@@ -226,6 +228,7 @@ function finishAttack(actor,move,targets,isGuarding,onImpact){
 async function turn(){
  if(busy||result||life(teams[0]).some(u=>!plans[u.i]))return;SFX.unlock();busy=true;skip=false;
  const orders=[plans,teams[1].map(u=>cpu(u))],queue=teams.flat().map(u=>({u,t:Math.random()})).sort((a,b)=>b.u.d.spd-a.u.d.spd||a.t-b.t);
+ const relayHits=trialActive&&relayTrial?new Map():null;
  const bomber=trialActive&&blastDrill?teams[1][1]:null;
  if(bomber&&round<=2){
   const index=queue.findIndex(entry=>entry.u===bomber);
@@ -236,7 +239,7 @@ async function turn(){
  const m=u.d.moves[p.m],foes=teams[1-u.side],attack=beginAttack(u,m,p.o,foes);
  if(!attack)continue;
  message=u.d.name+'　／　'+m.name;$('#line').textContent=message;
- await effect(u,m,attack.targets,()=>{const hit=finishAttack(u,m,attack.targets,x=>orders[x.side][x.i].m===-1,showImpact);
+ await effect(u,m,attack.targets,()=>{const hit=finishAttack(u,m,attack.targets,x=>orders[x.side][x.i].m===-1,showImpact,relayHits);
  message+='　'+(hit.join('、')||'空振り');logs.push(message);
  if(bomber&&round<=2&&attack.targets.includes(bomber)&&!bomber.hp){
   showBlastSuccess=true;logs.push('ウイングガンダム撃破！ 自爆を阻止');drawBlastNotice();
